@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>نظام إدارة سباقات الخيل وساحة الاستعراض</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    if (typeof XLSX === 'undefined') {
+      document.write('<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"><\/script>');
+    }
+  </script>
+  <style>
+    :root {
+      --primary: #0f4c3a; --primary-light: #176950; --primary-dark: #093327;
+      --gold: #c9a227; --gold-light: #fef3c7; --bg: #f4f5f2; --surface: #ffffff;
+      --text: #1f2937; --muted: #6b7280; --border: #e5e7eb;
+      --success: #15803d; --info: #1d4ed8; --info-bg: #dbeafe;
+      --danger: #b91c1c; --danger-bg: #fee2e2; --radius: 12px;
+      --shadow: 0 4px 14px rgba(0,0,0,0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: var(--bg);
+      color: var(--text); line-height: 1.6; padding-bottom: 50px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .topbar {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: #fff;
+      padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-bottom: 3px solid var(--gold);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 42px; height: 42px; flex-shrink: 0; background: rgba(201,162,39,0.2);
+      border: 2px solid var(--gold); border-radius: 10px; display: flex;
+      align-items: center; justify-content: center; font-size: 22px;
+    }
+    .brand h1 { font-size: 1.12rem; font-weight: 700; }
+    .brand p { font-size: 0.78rem; color: #d1fae5; }
+    .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn {
+      border: none; border-radius: 8px; padding: 8px 14px; font-family: inherit;
+      font-size: 0.88rem; font-weight: 600; cursor: pointer; display: inline-flex;
+      align-items: center; justify-content: center; gap: 6px; transition: 0.18s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-light); }
+    .btn-gold { background: var(--gold); color: #111827; }
+    .btn-gold:hover:not(:disabled) { background: #ddb433; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover:not(:disabled) { background: #f9fafb; }
+    .btn-ghost { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,0.24); }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    select, input[type="text"], input[type="date"], input[type="time"], input[type="number"], textarea {
+      font-family: inherit; font-size: 0.9rem; padding: 8px 12px; border: 1px solid var(--border);
+      border-radius: 8px; background: #fff; color: var(--text); outline: none; width: 100%;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,76,58,0.12); }
+    .container { max-width: 1380px; margin: 16px auto; padding: 0 14px; }
+    .event-bar {
+      background: var(--surface); border-radius: var(--radius); padding: 14px 16px;
+      box-shadow: var(--shadow); display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; margin-bottom: 14px; border-right: 5px solid var(--gold);
+    }
+    .event-selector-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; min-width: 240px; }
+    .event-selector-group select { max-width: 340px; font-weight: 700; }
+    .event-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stat-pill { background: var(--bg); padding: 5px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .stat-pill span { color: var(--primary); font-weight: 800; font-size: 0.96rem; }
+    .races-tabs-wrapper { display: flex; align-items: center; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 8px; margin-bottom: 14px; }
+    .race-tab { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; cursor: pointer; min-width: 185px; flex-shrink: 0; transition: 0.2s; }
+    .race-tab:hover { border-color: var(--primary); }
+    .race-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 4px 12px rgba(15,76,58,0.25); }
+    .race-tab-num { font-size: 0.74rem; opacity: 0.88; font-weight: 600; }
+    .race-tab-name { font-size: 0.9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+    .race-tab-meta { font-size: 0.73rem; margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; opacity: 0.92; }
+    .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin-bottom: 18px; }
+    .race-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+    .race-title-area h2 { font-size: 1.3rem; color: var(--primary-dark); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .race-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .badge { padding: 5px 10px; border-radius: 7px; font-size: 0.81rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+    .badge-primary { background: #ecfdf5; color: var(--primary); border: 1px solid #a7f3d0; }
+    .badge-gold { background: var(--gold-light); color: #92400e; border: 1px solid #fde68a; }
+    .badge-info { background: var(--info-bg); color: var(--info); border: 1px solid #bfdbfe; }
+    .badge-gray { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+    .race-header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    /* Enhanced Live Countdown Box */
+    .countdown-box {
+      background: linear-gradient(135deg, #0f172a, #1e293b); color: #fff;
+      padding: 10px 16px; border-radius: 12px; text-align: center;
+      min-width: 195px; border-bottom: 3px solid var(--gold);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.16);
+    }
+    .countdown-box.urgent { border-bottom-color: #ef4444; animation: pulseBorder 1.2s infinite; }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+    .countdown-label { font-size: 0.74rem; color: #cbd5e1; font-weight: 600; }
+    .countdown-timer { font-size: 1.35rem; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; letter-spacing: 0.5px; margin: 2px 0; }
+    .countdown-sub { font-size: 0.74rem; color: #93c5fd; font-weight: 600; }
+    .countdown-sync-btn {
+      margin-top: 5px; background: rgba(201,162,39,0.2); color: #fde68a;
+      border: 1px solid var(--gold); border-radius: 6px; padding: 3px 8px;
+      font-size: 0.72rem; font-weight: 700; cursor: pointer; font-family: inherit;
+    }
+    .countdown-sync-btn:hover { background: var(--gold); color: #111827; }
+
+    .paddock-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0; background: #f9fafb; padding: 12px; border-radius: 10px; border: 1px solid var(--border); }
+    .progress-wrapper { flex: 1; min-width: 220px; }
+    .progress-info { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; margin-bottom: 6px; }
+    .progress-track { height: 10px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), #16a34a); width: 0%; transition: width 0.3s ease; }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-pill { padding: 6px 11px; border-radius: 20px; border: 1px solid var(--border); background: #fff; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .filter-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .alert-box { background: #fff7ed; border: 1px solid #fdba74; border-right: 4px solid #ea580c; color: #9a3412; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 0.86rem; display: none; }
+    .success-box { background: #ecfdf5; border: 1px solid #86efac; border-right: 4px solid var(--success); color: #14532d; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 0.85rem; font-weight: 600; }
+    .table-responsive { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 980px; }
+    th { background: #f3f4f6; color: #374151; font-weight: 700; font-size: 0.84rem; padding: 12px 10px; text-align: right; border-bottom: 2px solid var(--border); }
+    td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 0.9rem; }
+    tr:hover td { background: #fafafa; }
+    tr.row-scratched { opacity: 0.6; background: #fef2f2; }
+    tr.row-arrived td:first-child { border-right: 4px solid var(--success); }
+    .gate-badge { width: 34px; height: 34px; border-radius: 8px; background: var(--primary-dark); color: #fff; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; font-size: 0.95rem; }
+    .silk-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,0.2); vertical-align: middle; margin-left: 6px; }
+    .inline-jockey-input { padding: 6px 9px !important; font-size: 0.86rem !important; font-weight: 600; border: 1px dashed #cbd5e1 !important; background: #f8fafc !important; min-width: 140px; }
+    .inline-jockey-input:focus { background: #fff !important; border: 1px solid var(--primary) !important; }
+    .print-only-text { display: none; }
+
+    .paddock-steps-list { display: flex; flex-direction: column; gap: 4px; min-width: 255px; }
+    .p-step-row { display: grid; grid-template-columns: 1fr 64px 62px; align-items: center; gap: 5px; background: #f9fafb; padding: 3px 5px; border-radius: 7px; border: 1px solid #eef0f3; }
+    .p-step-row.done { background: #f0fdf4; border-color: #bbf7d0; }
+    .p-step-row.scratched-done { background: #fef2f2; border-color: #fecaca; }
+    .p-btn { padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: #fff; font-size: 0.76rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: 0.15s; text-align: right; }
+    .p-btn:hover { background: #f3f4f6; }
+    .p-btn.active-arrived { background: var(--success); border-color: var(--success); color: #fff; }
+    .p-btn.active-mounted { background: var(--info); border-color: var(--info); color: #fff; }
+    .p-btn.active-gates { background: var(--gold); border-color: var(--gold); color: #111827; }
+    .p-btn.active-scratched { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .p-step-time { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .p-step-row.done .p-step-time { color: var(--success); }
+    .p-step-row.scratched-done .p-step-time { color: var(--danger); }
+    .p-reset-btn { padding: 4px 6px; border-radius: 6px; border: 1px solid #fca5a5; background: #fff; color: var(--danger); font-size: 0.72rem; font-weight: 700; cursor: pointer; font-family: inherit; transition: 0.15s; white-space: nowrap; }
+    .p-reset-btn:hover:not(:disabled) { background: var(--danger-bg); }
+    .p-reset-btn:disabled { border-color: #e5e7eb; color: #cbd5e1; background: #f9fafb; cursor: default; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; padding: 12px; z-index: 1000; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #fff; border-radius: 14px; width: 100%; max-width: 580px; max-height: 92vh; overflow-y: auto; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); }
+    .modal.modal-lg { max-width: 1080px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+    .modal-header h3 { font-size: 1.08rem; color: var(--primary-dark); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 0.84rem; font-weight: 600; color: #374151; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .mode-tabs { display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 2px solid var(--border); padding-bottom: 10px; flex-wrap: wrap; }
+    .mode-tab-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: #f9fafb; font-weight: 700; font-size: 0.84rem; cursor: pointer; font-family: inherit; }
+    .mode-tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .import-step-box { background: #f9fafb; border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    .import-step-title { font-weight: 700; color: var(--primary-dark); font-size: 0.92rem; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .drop-zone { border: 2px dashed var(--primary); border-radius: 10px; padding: 14px; text-align: center; background: #ecfdf5; cursor: pointer; display: block; }
+    details.col-settings { margin-top: 10px; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    details.col-settings summary { cursor: pointer; font-weight: 700; font-size: 0.84rem; color: var(--primary-dark); }
+    .col-letters-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+    .col-letter-card { background: #f9fafb; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .col-letter-card label { font-size: 0.73rem; font-weight: 700; color: var(--primary-dark); display: block; margin-bottom: 3px; }
+    .col-letter-card input { text-align: center; font-weight: 800; text-transform: uppercase; padding: 4px 6px; font-size: 0.84rem; }
+    .sheets-table { width: 100%; border-collapse: collapse; min-width: 860px; background: #fff; }
+    .sheets-table th, .sheets-table td { padding: 7px 6px; border: 1px solid var(--border); font-size: 0.81rem; }
+    .sheets-table th { background: #f3f4f6; }
+    .mapping-table { width: 100%; border-collapse: collapse; min-width: auto; background: #fff; }
+    .mapping-table th, .mapping-table td { padding: 8px 10px; border: 1px solid var(--border); font-size: 0.84rem; }
+    .sample-chip { display: inline-block; background: #f3f4f6; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; color: #374151; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .preview-table { min-width: 600px; background: #fff; }
+    .preview-table th, .preview-table td { padding: 6px 8px; font-size: 0.8rem; border: 1px solid var(--border); }
+    body.display-mode .topbar, body.display-mode .event-bar, body.display-mode .races-tabs-wrapper, body.display-mode .admin-only, body.display-mode .paddock-controls .filter-pills { display: none !important; }
+    body.display-mode .container { max-width: 100%; margin: 0; padding: 16px; }
+    body.display-mode .exit-display-btn { display: inline-flex !important; }
+    .exit-display-btn { display: none !important; position: fixed; bottom: 20px; left: 20px; z-index: 999; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+    .print-header, .print-footer { display: none; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .topbar, .event-bar, .races-tabs-wrapper, .admin-only, .paddock-steps-list .p-reset-btn, .filter-pills, .countdown-box, .alert-box, .inline-jockey-input { display: none !important; }
+      .print-only-text { display: inline !important; font-weight: 700; }
+      .card { box-shadow: none; padding: 0; border: none; }
+      .print-header { display: flex; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
+      .print-footer { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 14px; border-top: 1px dashed #666; font-weight: 700; }
+      table { min-width: 100%; font-size: 12px; }
+      th, td { border: 1px solid #ccc; padding: 6px; }
+      .paddock-steps-list { min-width: auto; }
+      .p-step-row { grid-template-columns: 1fr auto; border: none; background: transparent; padding: 1px; }
+    }
+    @media (max-width: 768px) {
+      .topbar { padding: 12px 14px; }
+      .brand h1 { font-size: 1rem; }
+      .topbar-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .topbar-actions .btn, .topbar-actions label.btn { width: 100%; font-size: 0.8rem; padding: 8px 6px; }
+      .topbar-actions .btn-gold { grid-column: 1 / -1; }
+      .container { margin: 10px auto; padding: 0 10px; }
+      .event-bar { padding: 12px; gap: 10px; }
+      .event-selector-group select { max-width: 100%; }
+      .event-stats { width: 100%; justify-content: space-between; }
+      .stat-pill { flex: 1; justify-content: center; font-size: 0.76rem; padding: 5px 8px; }
+      .card { padding: 12px; }
+      .race-title-area h2 { font-size: 1.12rem; }
+      .race-header-actions { width: 100%; }
+      .countdown-box { width: 100%; }
+      .race-header-actions .btn { flex: 1; font-size: 0.82rem; padding: 9px 10px; }
+      .filter-pills { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .filter-pill { text-align: center; padding: 7px 6px; font-size: 0.78rem; }
+      table.entries-table, table.entries-table tbody, table.entries-table tr, table.entries-table td { display: block; width: 100%; }
+      table.entries-table { min-width: 100% !important; }
+      table.entries-table thead { display: none; }
+      table.entries-table tr { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+      table.entries-table tr.row-arrived { border-right: 5px solid var(--success); }
+      table.entries-table tr.row-scratched { border-right: 5px solid var(--danger); }
+      table.entries-table td { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px dashed #e5e7eb; text-align: left; }
+      table.entries-table td::before { content: attr(data-label); font-weight: 700; color: var(--muted); font-size: 0.8rem; flex-shrink: 0; text-align: right; }
+      table.entries-table td.td-gate { background: #f9fafb; border-radius: 8px; padding: 8px 10px; margin-bottom: 4px; border-bottom: none; }
+      table.entries-table td.td-jockey { flex-wrap: wrap; }
+      table.entries-table td.td-jockey .inline-jockey-input { flex: 1; min-width: 160px; max-width: 220px; }
+      table.entries-table td.td-paddock { flex-direction: column; align-items: stretch; text-align: right; padding-top: 10px; }
+      table.entries-table td.td-paddock::before { margin-bottom: 6px; }
+      table.entries-table td.td-paddock .paddock-steps-list { width: 100%; min-width: 100%; gap: 6px; }
+      table.entries-table td.td-paddock .p-step-row { grid-template-columns: 1fr 66px 66px; padding: 5px 6px; }
+      table.entries-table td.td-paddock .p-btn { padding: 8px 8px; font-size: 0.82rem; }
+      table.entries-table td.td-paddock .p-reset-btn { padding: 8px 6px; font-size: 0.78rem; }
+      table.entries-table td.td-actions { border-bottom: none; justify-content: flex-end; padding-top: 8px; }
+      table.entries-table td.td-actions::before { display: none; }
+      table.entries-table tr.empty-row td { display: block; text-align: center; border: none; }
+      table.entries-table tr.empty-row td::before { display: none; }
+      .form-grid { grid-template-columns: 1fr; }
+      .mode-tabs .mode-tab-btn { width: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">🏇</div>
+      <div>
+        <h1>إدارة سباقات الخيل وساحة الاستعراض</h1>
+        <p>لوحة تحكم الفريق الإداري ومراقب ساحة العرض</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-gold" onclick="openExcelModal()">📥 استيراد من إكسل</button>
+      <button class="btn btn-ghost" onclick="toggleDisplayMode()">📺 شاشة الساحة</button>
+      <button class="btn btn-ghost" onclick="window.print()">🖨️ طباعة الكشف</button>
+      <button class="btn btn-ghost" onclick="exportCSV()">📊 تصدير Excel</button>
+      <button class="btn btn-ghost" onclick="exportJSON()">💾 حفظ نسخة</button>
+      <label class="btn btn-ghost" style="cursor:pointer;">📂 استيراد نسخة<input type="file" accept=".json" onchange="importJSON(event)" style="display:none;" /></label>
+    </div>
+  </header>
+
+  <button class="btn btn-gold exit-display-btn" onclick="toggleDisplayMode()">🔙 الخروج من وضع شاشة العرض</button>
+
+  <main class="container">
+    <section class="event-bar">
+      <div class="event-selector-group">
+        <label style="font-weight:700; white-space:nowrap;">الحفل الأسبوعي:</label>
+        <select id="eventSelect" onchange="selectEvent(this.value)"></select>
+        <button class="btn btn-primary btn-sm" onclick="openEventModal()">+ حفل جديد</button>
+        <button class="btn btn-outline btn-sm" onclick="openEventModal(true)">✏️ تعديل</button>
+        <button class="btn btn-outline btn-sm" onclick="cloneCurrentEvent()">📋 نسخ للأسبوع القادم</button>
+      </div>
+      <div class="event-stats" id="eventStats"></div>
+    </section>
+    <section class="races-tabs-wrapper" id="racesTabs"></section>
+    <section class="card" id="racePanel"></section>
+  </main>
+
+  <datalist id="listHorses"></datalist>
+  <datalist id="listOwners"></datalist>
+  <datalist id="listTrainers"></datalist>
+  <datalist id="listJockeys"></datalist>
+
+  <!-- Modal: Excel Smart Importer -->
+  <div class="modal-backdrop" id="excelModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>📥 استيراد بيانات السباقات من الإكسل</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('excelModal')">✕</button>
+      </div>
+      <div id="xlsxOfflineWarning" class="alert-box" style="display:none;">⚠️ تعذر تحميل مكتبة الإكسل (تأكد من الإنترنت)، يمكنك استخدام اللصق المباشر أو CSV.</div>
+      <div id="multiErrorBanner" class="alert-box" style="display:none; background:var(--danger-bg); border-color:var(--danger); color:var(--danger);"></div>
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab-btn active" id="tabBtnMulti" onclick="switchExcelTab('multi')">📑 الملف المعتمد (صفحة التوقيت + صفحات الأشواط)</button>
+        <button type="button" class="mode-tab-btn" id="tabBtnGeneral" onclick="switchExcelTab('general')">📋 لصق مباشر أو CSV</button>
+      </div>
+
+      <div id="excelTabMulti">
+        <div class="import-step-box">
+          <div class="import-step-title"><span>1️⃣ ارفع ملف الإكسل (صفحة "التوقيت" + صفحات بأرقام الأشواط)</span></div>
+          <label class="drop-zone">
+            <div style="font-weight:700; color:var(--primary-dark);">📁 اضغط هنا لاختيار ملف الإكسل (.xlsx / .xlsm / .xls)</div>
+            <div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">يقرأ عدد الأشواط ومعلوماتها وأوقاتها من (التوقيت)، والخيول من الصفحات المرقمة</div>
+            <input type="file" id="multiExcelInput" accept=".xlsx,.xlsm,.xlsb,.xls,.ods" onchange="handleMultiExcelFile(event)" style="display:none;" />
+          </label>
+          <details class="col-settings">
+            <summary>⚙️ إعدادات الأعمدة وصفوف البداية (مضبوطة حسب جدولك)</summary>
+            <div style="margin-top:10px; font-size:0.8rem; font-weight:700; color:var(--primary);">أولاً: صفحة التوقيت (B: رقم الشوط | C: الاسم | E: المسافة | G: الجائزة | H: الاستعراض | I: الانطلاق)</div>
+            <div class="col-letters-grid">
+              <div class="col-letter-card"><label>اسم الصفحة</label><input type="text" id="tSheetName" value="التوقيت" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>رقم الشوط</label><input type="text" id="tColNum" value="B" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>اسم الشوط</label><input type="text" id="tColName" value="C" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>المسافة</label><input type="text" id="tColDist" value="E" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>الجائزة</label><input type="text" id="tColPrize" value="G" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>الاستعراض</label><input type="text" id="tColPaddock" value="H" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>الانطلاق</label><input type="text" id="tColStart" value="I" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>بداية من صف</label><input type="number" id="tStartRow" value="2" min="1" oninput="reparseMultiWorkbook()" /></div>
+            </div>
+            <div style="margin-top:12px; font-size:0.8rem; font-weight:700; color:var(--primary);">ثانياً: صفحات الأشواط (D: الجواد | V: المالك | X: المدرب | Z: الخيال)</div>
+            <div class="col-letters-grid">
+              <div class="col-letter-card"><label>الجواد</label><input type="text" id="colMapHorse" value="D" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>المالك</label><input type="text" id="colMapOwner" value="V" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>المدرب</label><input type="text" id="colMapTrainer" value="X" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>الخيال</label><input type="text" id="colMapJockey" value="Z" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>البوابة (اختياري)</label><input type="text" id="colMapGate" value="" placeholder="تلقائي" maxlength="3" oninput="reparseMultiWorkbook()" /></div>
+              <div class="col-letter-card"><label>بداية من صف</label><input type="number" id="multiStartRow" value="2" min="1" oninput="reparseMultiWorkbook()" /></div>
+            </div>
+          </details>
+        </div>
+
+        <div class="import-step-box" id="multiSheetsResultBox" style="display:none;">
+          <div id="timingStatusBanner" class="success-box" style="display:none;"></div>
+          <div class="import-step-title">
+            <span>2️⃣ مراجعة الأشواط والأوقات والخيول</span>
+            <label style="font-size:0.82rem; font-weight:600; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="multiReplaceExisting" checked style="width:auto;" />
+              تحديث/استبدال بيانات الشوط إذا كان موجوداً
+            </label>
+          </div>
+          <div class="table-responsive">
+            <table class="sheets-table">
+              <thead>
+                <tr>
+                  <th style="width:42px;">اختيار</th><th style="width:65px;">الشوط (B)</th><th>اسم الشوط (C)</th>
+                  <th style="width:95px;">المسافة (E)</th><th style="width:105px;">الجائزة (G)</th>
+                  <th style="width:90px;">الاستعراض (H)</th><th style="width:90px;">الانطلاق (I)</th><th style="width:120px;">الخيول</th>
+                </tr>
+              </thead>
+              <tbody id="multiSheetsTbody"></tbody>
+            </table>
+          </div>
+          <div id="multiPreviewDrawer" style="margin-top:12px; display:none; background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <strong id="multiPreviewTitle" style="color:var(--primary-dark);"></strong>
+              <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('multiPreviewDrawer').style.display='none'">إغلاق</button>
+            </div>
+            <div class="table-responsive"><table class="preview-table" id="multiPreviewDetailTable"></table></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('excelModal')">إلغاء</button>
+          <button type="button" class="btn btn-primary" id="confirmMultiBtn" disabled onclick="confirmMultiSheetImport()">✅ استيراد الأشواط المختارة</button>
+        </div>
+      </div>
+
+      <div id="excelTabGeneral" style="display:none;">
+        <div class="import-step-box">
+          <div class="import-step-title"><span>لصق مباشر من الإكسل أو رفع ملف CSV</span></div>
+          <div class="form-grid">
+            <div class="form-group"><label class="drop-zone" style="padding:12px;"><div style="font-weight:700; color:var(--primary-dark);">📁 رفع ملف CSV / TXT</div><input type="file" id="generalCsvInput" accept=".csv,.tsv,.txt" onchange="handleGeneralFile(event)" style="display:none;" /></label></div>
+            <div class="form-group"><label>أو الصق من الإكسل هنا:</label><textarea id="excelPasteArea" rows="3" placeholder="Ctrl+C ثم Ctrl+V..." oninput="handleExcelPaste(this.value)"></textarea></div>
+          </div>
+          <div style="margin-top:8px; display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="excelHasHeader" checked onchange="reprocessGeneralRows()" style="width:auto;" />
+            <label for="excelHasHeader" style="font-size:0.85rem; font-weight:600;">الصف الأول يحتوي على أسماء الأعمدة</label>
+          </div>
+        </div>
+        <div class="import-step-box" id="excelMappingSection" style="display:none;">
+          <div class="import-step-title"><span>مطابقة الأعمدة</span><span style="font-size:0.8rem; color:var(--muted);" id="excelRowCountLabel"></span></div>
+          <div style="overflow-x:auto;"><table class="mapping-table"><thead><tr><th>عمود الإكسل</th><th>مثال</th><th>في البرنامج</th></tr></thead><tbody id="mappingTableBody"></tbody></table></div>
+        </div>
+        <div class="import-step-box" id="excelOptionsSection" style="display:none;">
+          <div class="form-grid" style="margin-bottom:10px;">
+            <div class="form-group"><label>الوجهة:</label><select id="excelImportMode" onchange="renderGeneralPreview()"><option value="current_race">🏇 الشوط الحالي فقط</option><option value="auto_races">🏁 توزيع حسب عمود الشوط</option></select></div>
+            <div class="form-group" style="justify-content:center;"><label style="display:flex; align-items:center; gap:8px; margin-top:18px;"><input type="checkbox" id="excelReplaceEntries" style="width:auto;" /><span>مسح السابق قبل الاستيراد</span></label></div>
+          </div>
+          <div class="table-responsive"><table class="preview-table" id="excelPreviewTable"></table></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('excelModal')">إلغاء</button>
+          <button type="button" class="btn btn-primary" id="confirmGeneralBtn" disabled onclick="confirmGeneralImport()">✅ تأكيد الاستيراد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Event Modal -->
+  <div class="modal-backdrop" id="eventModal">
+    <div class="modal">
+      <div class="modal-header"><h3 id="eventModalTitle">حفل سباق أسبوعي</h3><button class="btn btn-outline btn-sm" onclick="closeModal('eventModal')">✕</button></div>
+      <form onsubmit="saveEvent(event)">
+        <input type="hidden" id="evtId" />
+        <div class="form-grid">
+          <div class="form-group full"><label>اسم / رقم الحفل *</label><input type="text" id="evtTitle" required /></div>
+          <div class="form-group"><label>التاريخ *</label><input type="date" id="evtDate" required /></div>
+          <div class="form-group"><label>اسم الميدان</label><input type="text" id="evtTrack" /></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger" id="deleteEvtBtn" onclick="deleteCurrentEvent()" style="margin-left:auto;">🗑️ حذف</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('eventModal')">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Race Modal -->
+  <div class="modal-backdrop" id="raceModal">
+    <div class="modal">
+      <div class="modal-header"><h3 id="raceModalTitle">بيانات الشوط</h3><button class="btn btn-outline btn-sm" onclick="closeModal('raceModal')">✕</button></div>
+      <form onsubmit="saveRace(event)">
+        <input type="hidden" id="rcId" />
+        <div class="form-grid">
+          <div class="form-group"><label>رقم الشوط *</label><input type="number" id="rcNumber" min="1" required /></div>
+          <div class="form-group"><label>المسافة *</label><input type="text" id="rcDistance" required list="distancesSuggest" /><datalist id="distancesSuggest"><option value="1000 متر"><option value="1200 متر"><option value="1400 متر"><option value="1600 متر"><option value="1800 متر"><option value="2000 متر"><option value="2400 متر"></datalist></div>
+          <div class="form-group full"><label>اسم الشوط *</label><input type="text" id="rcName" required /></div>
+          <div class="form-group"><label>وقت الاستعراض</label><input type="time" id="rcPaddockTime" /></div>
+          <div class="form-group"><label>وقت الانطلاق</label><input type="time" id="rcTime" /></div>
+          <div class="form-group"><label>الجائزة</label><input type="text" id="rcPrize" /></div>
+          <div class="form-group"><label>حالة الشوط</label><select id="rcStatus"><option value="scheduled">⏳ مجدول</option><option value="paddock">🏇 التحضير بالساحة</option><option value="gates">🚪 للبوابات</option><option value="finished">🏁 انتهى</option></select></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger" id="deleteRaceBtn" onclick="deleteCurrentRace()" style="margin-left:auto;">🗑️ حذف</button>
+          <button type="button" class="btn btn-outline" onclick="closeModal('raceModal')">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Entry Modal -->
+  <div class="modal-backdrop" id="entryModal">
+    <div class="modal">
+      <div class="modal-header"><h3 id="entryModalTitle">بيانات الجواد</h3><button class="btn btn-outline btn-sm" onclick="closeModal('entryModal')">✕</button></div>
+      <form onsubmit="saveEntry(event)">
+        <input type="hidden" id="entId" />
+        <div class="form-grid">
+          <div class="form-group"><label>رقم البوابة *</label><input type="number" id="entGate" min="1" required /></div>
+          <div class="form-group"><label>لون الشعار</label><input type="color" id="entColor" value="#0f4c3a" style="height:38px; padding:2px;" /></div>
+          <div class="form-group full"><label>اسم الجواد *</label><input type="text" id="entHorse" list="listHorses" required /></div>
+          <div class="form-group"><label>المالك *</label><input type="text" id="entOwner" list="listOwners" required /></div>
+          <div class="form-group"><label>المدرب *</label><input type="text" id="entTrainer" list="listTrainers" required /></div>
+          <div class="form-group"><label>الخيال (اختياري/يدوي)</label><input type="text" id="entJockey" list="listJockeys" /></div>
+          <div class="form-group"><label>الوزن</label><input type="text" id="entWeight" /></div>
+          <div class="form-group"><label>المركز</label><input type="text" id="entRank" /></div>
+          <div class="form-group"><label>ملاحظات</label><input type="text" id="entNotes" /></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('entryModal')">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'equestrian_race_mgr_v1';
+    let paddockFilter = 'all', countdownInterval = null;
+    let multiWorkbook = null, parsedSheetsList = [], generalRawMatrix = [], generalColumnMap = [];
+
+    const PADDOCK_STEPS = [
+      { key: 'arrived', label: '✅ حضر', title: 'حضر للساحة' },
+      { key: 'mounted', label: '🏇 ركب الخيال', title: 'ركب الخيال' },
+      { key: 'gates', label: '🚪 للبوابات', title: 'توجه للبوابات' },
+      { key: 'scratched', label: '❌ منسحب', title: 'منسحب' }
+    ];
+
+    const PROGRAM_FIELDS = [
+      { key: '', label: '-- تجاهل --' }, { key: 'raceNumber', label: 'رقم الشوط' }, { key: 'raceName', label: 'اسم الشوط' },
+      { key: 'distance', label: 'المسافة' }, { key: 'paddockTime', label: 'الاستعراض' }, { key: 'raceTime', label: 'الانطلاق' },
+      { key: 'prize', label: 'الجائزة' }, { key: 'gate', label: 'البوابة' }, { key: 'horse', label: 'اسم الجواد ★' },
+      { key: 'owner', label: 'المالك' }, { key: 'trainer', label: 'المدرب' }, { key: 'jockey', label: 'الخيال' },
+      { key: 'weight', label: 'الوزن' }, { key: 'notes', label: 'ملاحظات' }
+    ];
+
+    function getLocalTodayStr() {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    }
+
+    function getDefaultData() {
+      const today = getLocalTodayStr();
+      return {
+        activeEventId: 'evt_demo_1', activeRaceId: 'race_demo_1',
+        events: [{
+          id: 'evt_demo_1', title: 'الحفل الأسبوعي التجريبي رقم (1)', date: today, track: 'ميدان الفروسية الرئيسي',
+          races: [{
+            id: 'race_demo_1', number: 1, name: 'شوط المبتدئة - إنتاج محلي', distance: '1200 متر',
+            paddockTime: '15:10', time: '15:30', prize: '30,000 ريال', status: 'paddock',
+            entries: [
+              { id: 'e1', gate: 1, horse: 'صقر العز', owner: 'إسطبلات السالم', trainer: 'فهد العتيبي', jockey: 'عبدالله الفيروز', color: '#0f4c3a', weight: '58', paddockStatus: 'arrived', arrivalTime: '15:02', paddockTimes: { arrived: '15:02' }, notes: '', rank: '' },
+              { id: 'e2', gate: 2, horse: 'غيث السماء', owner: 'إسطبل الصقر', trainer: 'محمد الدوسري', jockey: 'خالد الميموني', color: '#1d4ed8', weight: '57.5', paddockStatus: 'mounted', arrivalTime: '15:05', paddockTimes: { arrived: '15:01', mounted: '15:05' }, notes: 'فحص سليم', rank: '' },
+              { id: 'e3', gate: 3, horse: 'مهابة الخيل', owner: 'بندر الحربي', trainer: 'فهد العتيبي', jockey: '', color: '#b91c1c', weight: '56', paddockStatus: 'pending', arrivalTime: '', paddockTimes: {}, notes: '', rank: '' }
+            ]
+          }]
+        }]
+      };
+    }
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) { const p = JSON.parse(raw); if (p && Array.isArray(p.events) && p.events.length) return p; }
+      } catch {}
+      return getDefaultData();
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); updateDatalists(); }
+    function uid(p = 'id') { return p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }
+    function esc(s) { return s == null ? '' : String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+    function normalizeDigits(s) { return String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }
+    function normalizeArabic(s) { return String(s || '').toLowerCase().trim().replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه'); }
+    function parseArabicOrdinal(s) {
+      const n = normalizeArabic(s), map = { 'الاول':1,'الثاني':2,'الثالث':3,'الرابع':4,'الخامس':5,'السادس':6,'السابع':7,'الثامن':8,'التاسع':9,'العاشر':10,'الحادي عشر':11,'الثاني عشر':12 };
+      for (const [k, v] of Object.entries(map)) if (n.includes(k)) return v;
+      return null;
+    }
+    function getActiveEvent() { return state.events.find(e => e.id === state.activeEventId) || state.events[0]; }
+    function getActiveRace() { const evt = getActiveEvent(); return (evt && evt.races.length) ? (evt.races.find(r => r.id === state.activeRaceId) || evt.races[0]) : null; }
+
+    function getEntryTimes(ent) {
+      const times = Object.assign({}, ent.paddockTimes || {});
+      if (ent.paddockStatus && ent.paddockStatus !== 'pending' && ent.arrivalTime && !times[ent.paddockStatus]) {
+        times[ent.paddockStatus] = ent.arrivalTime;
+      }
+      return times;
+    }
+
+    function render() {
+      const evt = getActiveEvent();
+      renderEventBar(evt); renderRaceTabs(evt); renderRacePanel(evt, getActiveRace()); updateDatalists();
+    }
+
+    function renderEventBar(evt) {
+      document.getElementById('eventSelect').innerHTML = state.events.map(e =>
+        `<option value="${esc(e.id)}" ${e.id === evt.id ? 'selected' : ''}>${esc(e.title)} (${esc(e.date)})</option>`
+      ).join('');
+      const totalRaces = evt.races.length;
+      const totalHorses = evt.races.reduce((s, r) => s + r.entries.filter(x => x.paddockStatus !== 'scratched').length, 0);
+      const arrived = evt.races.reduce((s, r) => s + r.entries.filter(x => ['arrived', 'mounted', 'gates'].includes(x.paddockStatus)).length, 0);
+      document.getElementById('eventStats').innerHTML = `
+        <div class="stat-pill">🏁 الأشواط: <span>${totalRaces}</span></div>
+        <div class="stat-pill">🐎 الخيول: <span>${totalHorses}</span></div>
+        <div class="stat-pill">✅ بالساحة: <span>${arrived}</span></div>`;
+    }
+
+    function renderRaceTabs(evt) {
+      const activeRace = getActiveRace();
+      const sorted = [...evt.races].sort((a, b) => Number(a.number) - Number(b.number));
+      let html = sorted.map(r => {
+        const active = activeRace && r.id === activeRace.id ? 'active' : '';
+        const ac = r.entries.filter(e => e.paddockStatus !== 'scratched').length;
+        const ci = r.entries.filter(e => ['arrived', 'mounted', 'gates'].includes(e.paddockStatus)).length;
+        return `
+          <div class="race-tab ${active}" onclick="selectRace('${esc(r.id)}')">
+            <div class="race-tab-num">الشوط ${esc(r.number)} • ${esc(r.distance || 'غير محدد')}</div>
+            <div class="race-tab-name">${esc(r.name)}</div>
+            <div class="race-tab-meta"><span>🏟️ ${esc(r.paddockTime || '--:--')} | 🏁 ${esc(r.time || '--:--')}</span><span>${ci}/${ac}</span></div>
+          </div>`;
+      }).join('');
+      html += `<button class="btn btn-gold admin-only" style="flex-shrink:0; height:72px;" onclick="openRaceModal()">+ إضافة شوط</button>`;
+      document.getElementById('racesTabs').innerHTML = html;
+    }
+
+    function renderRacePanel(evt, race) {
+      const panel = document.getElementById('racePanel');
+      if (!race) {
+        panel.innerHTML = `<div style="text-align:center; padding:30px 10px;"><h3>لا توجد أشواط بعد</h3><p style="color:var(--muted); margin:10px 0 20px;">ارفع ملف الإكسل أو أضف شوطاً يدوياً</p><div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;"><button class="btn btn-gold" onclick="openExcelModal()">📥 استيراد إكسل</button><button class="btn btn-primary" onclick="openRaceModal()">+ إضافة شوط</button></div></div>`;
+        return;
+      }
+      const statusLabels = { scheduled:'⏳ مجدول', paddock:'🏇 التحضير في الساحة', gates:'🚪 التوجه للبوابات', finished:'🏁 انتهى الشوط' };
+      const nonScratched = race.entries.filter(e => e.paddockStatus !== 'scratched');
+      const checkedIn = race.entries.filter(e => ['arrived', 'mounted', 'gates'].includes(e.paddockStatus));
+      const pct = nonScratched.length ? Math.round((checkedIn.length / nonScratched.length) * 100) : 0;
+      const conflicts = detectConflicts(evt, race);
+      const conflictHtml = conflicts.length ? `<div class="alert-box" style="display:block;"><strong>⚠️ تنبيه إداري:</strong><br>${conflicts.map(c => '• ' + esc(c)).join('<br>')}</div>` : '';
+      const sortedEntries = [...race.entries].sort((a, b) => Number(a.gate) - Number(b.gate));
+      const filtered = sortedEntries.filter(e => paddockFilter === 'pending' ? e.paddockStatus === 'pending' : (paddockFilter === 'present' ? ['arrived','mounted','gates'].includes(e.paddockStatus) : (paddockFilter === 'scratched' ? e.paddockStatus === 'scratched' : true)));
+
+      panel.innerHTML = `
+        <div class="print-header">
+          <div><h2>${esc(evt.title)} - كشف ساحة الاستعراض</h2><p>الميدان: ${esc(evt.track || '-')} | التاريخ: ${esc(evt.date)}</p></div>
+          <div style="text-align:left;"><h3>الشوط (${esc(race.number)}): ${esc(race.name)}</h3><p>المسافة: ${esc(race.distance || '-')} | الاستعراض: ${esc(race.paddockTime || '-')} | الانطلاق: ${esc(race.time || '-')}</p></div>
+        </div>
+        <div class="race-header">
+          <div class="race-title-area">
+            <h2><span>الشوط (${esc(race.number)}): ${esc(race.name)}</span><span class="badge badge-gold">${statusLabels[race.status] || ''}</span></h2>
+            <div class="race-badges">
+              <span class="badge badge-primary">📏 المسافة: ${esc(race.distance || 'غير محددة')}</span>
+              <span class="badge badge-info">🏟️ الاستعراض: ${esc(race.paddockTime || 'غير محدد')}</span>
+              <span class="badge badge-gold">🏁 الانطلاق: ${esc(race.time || 'غير محدد')}</span>
+              ${race.prize ? `<span class="badge badge-gray">🏆 الجائزة: ${esc(race.prize)}</span>` : ''}
+            </div>
+          </div>
+          <div class="race-header-actions">
+            <div class="countdown-box" id="countdownBox">
+              <div class="countdown-label" id="countdownLabel">العد التنازلي للانطلاق</div>
+              <div class="countdown-timer" id="raceCountdown">--:--:--</div>
+              <div class="countdown-sub" id="paddockCountdownSub"></div>
+              <div id="countdownSyncWrap"></div>
+            </div>
+            <button class="btn btn-outline admin-only" onclick="openRaceModal(true)">✏️ تعديل الشوط</button>
+            <button class="btn btn-gold admin-only" onclick="openExcelModal()">📥 استيراد إكسل</button>
+            <button class="btn btn-primary admin-only" onclick="openEntryModal()">+ إضافة جواد</button>
+          </div>
+        </div>
+        <div class="paddock-controls">
+          <div class="progress-wrapper">
+            <div class="progress-info"><span>تجهيز ساحة الاستعراض (${checkedIn.length} من ${nonScratched.length} جواد)</span><span>${pct}%</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          </div>
+          <div class="filter-pills">
+            <button class="filter-pill ${paddockFilter==='all'?'active':''}" onclick="setFilter('all')">الكل (${race.entries.length})</button>
+            <button class="filter-pill ${paddockFilter==='pending'?'active':''}" onclick="setFilter('pending')">⏳ لم يحضر (${race.entries.filter(e=>e.paddockStatus==='pending').length})</button>
+            <button class="filter-pill ${paddockFilter==='present'?'active':''}" onclick="setFilter('present')">✅ في الساحة (${checkedIn.length})</button>
+            <button class="filter-pill ${paddockFilter==='scratched'?'active':''}" onclick="setFilter('scratched')">❌ منسحب (${race.entries.filter(e=>e.paddockStatus==='scratched').length})</button>
+          </div>
+        </div>
+        ${conflictHtml}
+        <div class="table-responsive">
+          <table class="entries-table">
+            <thead><tr><th style="width:60px;">البوابة</th><th>الجواد</th><th>المالك</th><th>المدرب</th><th>الخيال (تعديل يدوي)</th><th style="width:65px;">الوزن</th><th style="min-width:265px;">تحضير ساحة الاستعراض</th><th>ملاحظات / المركز</th><th class="admin-only" style="width:95px;">إدارة</th></tr></thead>
+            <tbody>
+              ${filtered.length === 0 ? `<tr class="empty-row"><td colspan="9" style="text-align:center; padding:30px; color:var(--muted);">لا توجد خيول في هذا الشوط.</td></tr>` : filtered.map(ent => {
+                const isPresent = ['arrived','mounted','gates'].includes(ent.paddockStatus);
+                const rowCls = ent.paddockStatus === 'scratched' ? 'row-scratched' : (isPresent ? 'row-arrived' : '');
+                const jVal = ent.jockey && ent.jockey !== '-' ? ent.jockey : '';
+                const times = getEntryTimes(ent);
+
+                const stepsHtml = PADDOCK_STEPS.map(st => {
+                  const t = times[st.key] || '';
+                  const isDone = !!t;
+                  const isActive = ent.paddockStatus === st.key;
+                  const rowStateCls = isDone ? (st.key === 'scratched' ? 'scratched-done' : 'done') : '';
+                  const activeBtnCls = (isActive || isDone) ? `active-${st.key}` : '';
+                  return `
+                    <div class="p-step-row ${rowStateCls}">
+                      <button type="button" class="p-btn ${activeBtnCls}" onclick="setPaddockStatus('${esc(ent.id)}','${st.key}')">${st.label}</button>
+                      <span class="p-step-time">${t ? '🕒 ' + esc(t) : '--:--'}</span>
+                      <button type="button" class="p-reset-btn admin-only" ${!isDone ? 'disabled' : ''} onclick="resetPaddockStep('${esc(ent.id)}','${st.key}')">↺ إعادة</button>
+                    </div>`;
+                }).join('');
+
+                return `
+                  <tr class="${rowCls}">
+                    <td class="td-gate" data-label="البوابة"><span class="gate-badge" style="background:${esc(ent.color||'#0f4c3a')}">${esc(ent.gate)}</span></td>
+                    <td data-label="الجواد"><strong>${esc(ent.horse)}</strong></td>
+                    <td data-label="المالك"><span><span class="silk-dot" style="background:${esc(ent.color||'#0f4c3a')}"></span>${esc(ent.owner)}</span></td>
+                    <td data-label="المدرب">${esc(ent.trainer)}</td>
+                    <td class="td-jockey" data-label="الخيال">
+                      <input type="text" class="inline-jockey-input" list="listJockeys" value="${esc(jVal)}" placeholder="أدخل اسم الخيال..." onchange="updateEntryJockey('${esc(ent.id)}', this.value)" />
+                      <span class="print-only-text">${esc(jVal || '-')}</span>
+                    </td>
+                    <td data-label="الوزن">${esc(ent.weight || '-')}</td>
+                    <td class="td-paddock" data-label="تحضير ساحة الاستعراض">
+                      <div class="paddock-steps-list">${stepsHtml}</div>
+                    </td>
+                    <td data-label="ملاحظات / المركز"><div>${ent.rank ? `<span class="badge badge-gold">🏆 ${esc(ent.rank)}</span>` : ''}<span style="font-size:0.82rem; color:var(--muted);">${esc(ent.notes || '-')}</span></div></td>
+                    <td class="td-actions admin-only">
+                      <button class="btn btn-outline btn-sm" onclick="openEntryModal('${esc(ent.id)}')">✏️ تعديل</button>
+                      <button class="btn btn-danger btn-sm" onclick="deleteEntry('${esc(ent.id)}')">🗑️</button>
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="print-footer"><div>توقيع مراقب ساحة الاستعراض: ......................</div><div>توقيع مدير السباق / الحكام: ......................</div></div>`;
+      startCountdown(evt.date, race.paddockTime, race.time);
+    }
+
+    function setPaddockStatus(id, stepKey) {
+      const ent = getActiveRace().entries.find(e => e.id === id);
+      if (!ent) return;
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      ent.paddockTimes = getEntryTimes(ent);
+      ent.paddockTimes[stepKey] = hhmm;
+      ent.paddockStatus = stepKey;
+      ent.arrivalTime = hhmm;
+      saveState(); render();
+    }
+
+    function resetPaddockStep(id, stepKey) {
+      const ent = getActiveRace().entries.find(e => e.id === id);
+      if (!ent) return;
+      const stepObj = PADDOCK_STEPS.find(s => s.key === stepKey);
+      const stepName = stepObj ? stepObj.title : stepKey;
+      const times = getEntryTimes(ent);
+      if (!times[stepKey]) return;
+
+      if (!confirm(`هل أنت متأكد من إعادة وحذف توقيت "${stepName}" (${times[stepKey]}) للجواد "${ent.horse}"؟`)) return;
+
+      delete times[stepKey];
+      ent.paddockTimes = times;
+      const priority = ['scratched', 'gates', 'mounted', 'arrived'];
+      const remaining = priority.find(k => !!times[k]);
+      ent.paddockStatus = remaining || 'pending';
+      ent.arrivalTime = remaining ? times[remaining] : '';
+      saveState(); render();
+    }
+
+    function updateEntryJockey(id, val) {
+      const race = getActiveRace(); if (!race) return;
+      const ent = race.entries.find(e => e.id === id); if (!ent) return;
+      ent.jockey = val.trim(); saveState(); render();
+    }
+
+    function detectConflicts(evt, race) {
+      const warnings = [], active = race.entries.filter(e => e.paddockStatus !== 'scratched'), jc = {}, hc = {};
+      active.forEach(e => {
+        const j = (e.jockey || '').trim(), h = (e.horse || '').trim();
+        if (j && j !== '-') jc[j] = (jc[j] || 0) + 1;
+        if (h) hc[h] = (hc[h] || 0) + 1;
+      });
+      Object.entries(jc).forEach(([j, c]) => { if (c > 1) warnings.push(`الخيال "${j}" مسجل ${c} مرات في نفس الشوط!`); });
+      Object.entries(hc).forEach(([h, c]) => { if (c > 1) warnings.push(`الجواد "${h}" مكرر في نفس الشوط!`); });
+      active.forEach(e => {
+        const h = (e.horse || '').trim();
+        evt.races.forEach(or => {
+          if (or.id !== race.id && or.entries.some(oe => (oe.horse||'').trim() === h && oe.paddockStatus !== 'scratched'))
+            warnings.push(`الجواد "${h}" مسجل أيضاً في الشوط (${or.number}).`);
+        });
+      });
+      return [...new Set(warnings)];
+    }
+
+    function formatDiff(ms) {
+      const h = Math.floor(ms/3600000), m = Math.floor((ms%3600000)/60000), s = Math.floor((ms%60000)/1000);
+      return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function buildLocalDateTime(dateStr, timeStr) {
+      const dm = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const parsed = parseFormattedTimeString(timeStr);
+      if (!dm || !parsed) return null;
+      const [hh, mm] = parsed.split(':').map(Number);
+      return new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), hh, mm, 0, 0).getTime();
+    }
+
+    function syncEventToToday() {
+      const evt = getActiveEvent();
+      evt.date = getLocalTodayStr();
+      saveState();
+      render();
+    }
+
+    function startCountdown(dateStr, padStr, startStr) {
+      if (countdownInterval) clearInterval(countdownInterval);
+      const box = document.getElementById('countdownBox');
+      const lbl = document.getElementById('countdownLabel');
+      const el = document.getElementById('raceCountdown');
+      const sub = document.getElementById('paddockCountdownSub');
+      const syncWrap = document.getElementById('countdownSyncWrap');
+      if (!el || !box) return;
+
+      const sTarget = buildLocalDateTime(dateStr, startStr);
+      const pTarget = buildLocalDateTime(dateStr, padStr);
+      const cleanStart = parseFormattedTimeString(startStr) || startStr;
+      const cleanPad = parseFormattedTimeString(padStr) || padStr;
+      const todayStr = getLocalTodayStr();
+
+      if (!sTarget) {
+        lbl.textContent = 'العد التنازلي للانطلاق';
+        el.textContent = cleanStart || 'غير محدد';
+        el.style.color = '#94a3b8';
+        sub.textContent = cleanPad ? `الاستعراض: ${cleanPad}` : 'حدد وقت الانطلاق لتشغيل المؤقت';
+        syncWrap.innerHTML = '';
+        box.classList.remove('urgent');
+        return;
+      }
+
+      const tick = () => {
+        const now = Date.now();
+        const ds = sTarget - now;
+        box.classList.remove('urgent');
+        syncWrap.innerHTML = '';
+
+        if (ds > 0) {
+          const days = Math.floor(ds / 86400000);
+          const rem = ds % 86400000;
+          el.textContent = days > 0 ? `${days} يوم • ${formatDiff(rem)}` : formatDiff(rem);
+
+          if (ds <= 300000) {
+            lbl.textContent = `🚨 اقترب الانطلاق (${cleanStart})`;
+            el.style.color = '#f87171';
+            box.classList.add('urgent');
+          } else if (ds <= 900000) {
+            lbl.textContent = `⚠️ العد التنازلي للانطلاق (${cleanStart})`;
+            el.style.color = '#fb923c';
+          } else {
+            lbl.textContent = `🟢 متزامن • الانطلاق (${cleanStart})`;
+            el.style.color = '#c9a227';
+          }
+        } else {
+          const elapsed = Math.abs(ds);
+          if (dateStr < todayStr) {
+            lbl.textContent = `تاريخ الحفل قديم (${dateStr})`;
+            el.textContent = 'انتهى الموعد';
+            el.style.color = '#94a3b8';
+            syncWrap.innerHTML = `<button type="button" class="countdown-sync-btn" onclick="syncEventToToday()">📅 مزامنة لتاريخ اليوم</button>`;
+          } else if (elapsed < 120000) {
+            lbl.textContent = `🏁 وقت الانطلاق (${cleanStart})`;
+            el.textContent = 'حان الانطلاق الآن!';
+            el.style.color = '#4ade80';
+          } else {
+            lbl.textContent = `🏁 مضى على الانطلاق (${cleanStart})`;
+            el.textContent = `+${formatDiff(elapsed)}`;
+            el.style.color = '#4ade80';
+          }
+        }
+
+        if (sub && pTarget) {
+          const dp = pTarget - now;
+          if (dp > 0) {
+            const pDays = Math.floor(dp / 86400000);
+            const pRem = dp % 86400000;
+            sub.textContent = pDays > 0 ? `للاستعراض: ${pDays}ي ${formatDiff(pRem)}` : `للاستعراض (${cleanPad}): ${formatDiff(pRem)}`;
+            sub.style.color = '#93c5fd';
+          } else if (ds > 0) {
+            sub.textContent = `🔔 وقت الاستعراض الآن (${cleanPad})`;
+            sub.style.color = '#86efac';
+          } else {
+            sub.textContent = `وقت الاستعراض: ${cleanPad}`;
+            sub.style.color = '#94a3b8';
+          }
+        } else if (sub) {
+          sub.textContent = cleanPad ? `الاستعراض: ${cleanPad}` : '';
+        }
+      };
+
+      tick();
+      countdownInterval = setInterval(tick, 1000);
+    }
+
+    function showMultiError(msg) {
+      const b = document.getElementById('multiErrorBanner');
+      b.style.display = msg ? 'block' : 'none'; b.textContent = msg || '';
+    }
+
+    function openExcelModal() {
+      document.getElementById('xlsxOfflineWarning').style.display = (typeof XLSX === 'undefined') ? 'block' : 'none';
+      showMultiError(''); multiWorkbook = null; parsedSheetsList = [];
+      document.getElementById('multiExcelInput').value = '';
+      document.getElementById('multiSheetsResultBox').style.display = 'none';
+      document.getElementById('timingStatusBanner').style.display = 'none';
+      document.getElementById('multiPreviewDrawer').style.display = 'none';
+      document.getElementById('confirmMultiBtn').disabled = true;
+      generalRawMatrix = []; generalColumnMap = [];
+      document.getElementById('generalCsvInput').value = '';
+      document.getElementById('excelPasteArea').value = '';
+      document.getElementById('excelMappingSection').style.display = 'none';
+      document.getElementById('excelOptionsSection').style.display = 'none';
+      document.getElementById('confirmGeneralBtn').disabled = true;
+      switchExcelTab('multi');
+      document.getElementById('excelModal').classList.add('open');
+    }
+
+    function switchExcelTab(tab) {
+      document.getElementById('tabBtnMulti').classList.toggle('active', tab === 'multi');
+      document.getElementById('tabBtnGeneral').classList.toggle('active', tab === 'general');
+      document.getElementById('excelTabMulti').style.display = tab === 'multi' ? 'block' : 'none';
+      document.getElementById('excelTabGeneral').style.display = tab === 'general' ? 'block' : 'none';
+    }
+
+    function handleMultiExcelFile(e) {
+      const file = e.target.files[0]; if (!file) return; showMultiError('');
+      if (typeof XLSX === 'undefined') { showMultiError('❌ تعذر تحميل مكتبة الإكسل.'); return; }
+      const r = new FileReader();
+      r.onload = ev => {
+        try { multiWorkbook = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellNF: true, cellDates: false }); reparseMultiWorkbook(); }
+        catch (err) { showMultiError('❌ خطأ بقراءة الملف: ' + (err.message || err)); }
+      };
+      r.readAsArrayBuffer(file);
+    }
+
+    function getMaxPopulatedRow(sheet) {
+      let maxR = 0;
+      for (const k of Object.keys(sheet || {})) {
+        if (k[0] === '!') continue;
+        const m = k.match(/\d+$/);
+        if (m) { const r = parseInt(m[0], 10); if (r > maxR && (sheet[k].v !== undefined || sheet[k].w !== undefined)) maxR = r; }
+      }
+      return maxR;
+    }
+
+    function readCellText(sheet, col, row) {
+      const c = String(col || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+      if (!c) return '';
+      const cell = sheet[c + row]; if (!cell) return '';
+      try {
+        if (cell.w != null && String(cell.w).trim() !== '' && !String(cell.w).includes('###')) return String(cell.w).trim();
+        if (cell.v != null) return String(cell.v).trim();
+        return XLSX.utils.format_cell(cell).trim();
+      } catch { return ''; }
+    }
+
+    function parseFormattedTimeString(raw) {
+      const s = normalizeDigits(raw).trim(); if (!s) return '';
+      const isPM = /(?:pm|مساء|عصر|م(?:\s|$|\.))/i.test(s);
+      const isAM = /(?:am|صباح|ص(?:\s|$|\.))/i.test(s);
+      const cm = s.match(/(\d{1,2})\s*:\s*(\d{2})/);
+      if (cm) {
+        let h = parseInt(cm[1], 10), m = parseInt(cm[2], 10);
+        if (isPM && h < 12) h += 12; if (isAM && h === 12) h = 0;
+        if (h >= 0 && h < 24 && m >= 0 && m < 60) return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+      }
+      const dm = s.match(/^(\d{1,2})\.(\d{1,2})$/);
+      if (dm) {
+        let h = parseInt(dm[1], 10), m = parseInt(dm[2].length === 1 ? dm[2]+'0' : dm[2], 10);
+        if (isPM && h < 12) h += 12; if (isAM && h === 12) h = 0;
+        if (h >= 0 && h < 24 && m >= 0 && m < 60) return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+      }
+      return '';
+    }
+
+    function readTimeCell(sheet, col, row, is1904 = false) {
+      const c = String(col || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+      if (!c) return '';
+      const cell = sheet[c + row]; if (!cell) return '';
+      if (cell.w != null && !String(cell.w).includes('###') && String(cell.w).includes(':')) {
+        const pw = parseFormattedTimeString(String(cell.w)); if (pw) return pw;
+      }
+      if (cell.v instanceof Date && !isNaN(cell.v.getTime())) {
+        return `${String(cell.v.getHours()).padStart(2,'0')}:${String(cell.v.getMinutes()).padStart(2,'0')}`;
+      }
+      if (typeof cell.v === 'number' && !isNaN(cell.v)) {
+        const hasFmt = (cell.z && /[hms:]/i.test(cell.z)) || (cell.w && String(cell.w).includes(':'));
+        if ((cell.v >= 0 && cell.v < 1) || (cell.v >= 1 && hasFmt)) {
+          try {
+            const frac = cell.v >= 1 ? (cell.v % 1) : cell.v;
+            if (XLSX.SSF && XLSX.SSF.parse_date_code) {
+              const dc = XLSX.SSF.parse_date_code(frac, { date1904: is1904 });
+              if (dc && dc.H !== undefined) {
+                let h = dc.H, m = dc.M;
+                if (dc.S >= 30) { m++; if (m === 60) { m = 0; h = (h+1)%24; } }
+                return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+              }
+            }
+            const tm = Math.round(frac * 1440);
+            return `${String(Math.floor(tm/60)%24).padStart(2,'0')}:${String(tm%60).padStart(2,'0')}`;
+          } catch {}
+        }
+        const dp = parseFormattedTimeString(cell.w != null ? String(cell.w) : String(cell.v));
+        if (dp) return dp;
+      }
+      const rt = cell.w != null ? String(cell.w).trim() : (cell.v != null ? String(cell.v).trim() : '');
+      return parseFormattedTimeString(rt) || rt;
+    }
+
+    function extractEntriesFromRaceSheet(sheet, cH, cO, cT, cJ, cG, startRow) {
+      if (!sheet) return [];
+      const maxR = getMaxPopulatedRow(sheet), entries = [];
+      for (let r = startRow; r <= maxR; r++) {
+        const horse = readCellText(sheet, cH, r); if (!horse) continue;
+        const nh = horse.replace(/\s+/g, '');
+        if (nh === 'اسمالجواد' || nh === 'الجواد' || nh === 'الحصان') continue;
+        const gateP = parseInt(normalizeDigits(cG ? readCellText(sheet, cG, r) : ''), 10);
+        entries.push({
+          gate: !isNaN(gateP) ? gateP : (entries.length + 1), horse,
+          owner: readCellText(sheet, cO, r) || '-', trainer: readCellText(sheet, cT, r) || '-', jockey: readCellText(sheet, cJ, r) || ''
+        });
+      }
+      return entries;
+    }
+
+    function findSheetByRaceNumber(wb, num) {
+      for (const n of wb.SheetNames) if (normalizeDigits(n).trim() === String(num)) return n;
+      for (const n of wb.SheetNames) { const m = normalizeDigits(n).match(/\d+/); if (m && parseInt(m[0],10) === Number(num)) return n; }
+      return null;
+    }
+
+    function reparseMultiWorkbook() {
+      if (!multiWorkbook) return; showMultiError('');
+      try {
+        const is1904 = !!(multiWorkbook.Workbook && multiWorkbook.Workbook.WBProps && multiWorkbook.Workbook.WBProps.date1904);
+        const tName = normalizeArabic(document.getElementById('tSheetName').value || 'التوقيت');
+        const tB = document.getElementById('tColNum').value.trim().toUpperCase() || 'B';
+        const tC = document.getElementById('tColName').value.trim().toUpperCase() || 'C';
+        const tE = document.getElementById('tColDist').value.trim().toUpperCase() || 'E';
+        const tG = document.getElementById('tColPrize').value.trim().toUpperCase() || 'G';
+        const tH = document.getElementById('tColPaddock').value.trim().toUpperCase() || 'H';
+        const tI = document.getElementById('tColStart').value.trim().toUpperCase() || 'I';
+        const tRow = Math.max(1, parseInt(document.getElementById('tStartRow').value, 10) || 2);
+        const cH = document.getElementById('colMapHorse').value.trim().toUpperCase() || 'D';
+        const cO = document.getElementById('colMapOwner').value.trim().toUpperCase() || 'V';
+        const cT = document.getElementById('colMapTrainer').value.trim().toUpperCase() || 'X';
+        const cJ = document.getElementById('colMapJockey').value.trim().toUpperCase() || 'Z';
+        const cG = document.getElementById('colMapGate').value.trim().toUpperCase();
+        const sRow = Math.max(1, parseInt(document.getElementById('multiStartRow').value, 10) || 2);
+
+        const evt = getActiveEvent(); parsedSheetsList = [];
+        const tSheetName = multiWorkbook.SheetNames.find(n => normalizeArabic(n) === tName) || multiWorkbook.SheetNames.find(n => normalizeArabic(n).includes(tName));
+        const banner = document.getElementById('timingStatusBanner');
+
+        if (tSheetName && multiWorkbook.Sheets[tSheetName]) {
+          const ts = multiWorkbook.Sheets[tSheetName], maxR = getMaxPopulatedRow(ts);
+          for (let r = tRow; r <= maxR; r++) {
+            const rawB = readCellText(ts, tB, r); if (!rawB) continue;
+            const nm = normalizeDigits(rawB).match(/\d+/);
+            const rNum = nm ? parseInt(nm[0], 10) : parseArabicOrdinal(rawB);
+            if (!rNum) continue;
+            const ex = evt.races.find(rc => Number(rc.number) === rNum);
+            const rawC = readCellText(ts, tC, r), rawPr = readCellText(ts, tG, r);
+            let rawD = readCellText(ts, tE, r);
+            const rawPad = readTimeCell(ts, tH, r, is1904), rawSt = readTimeCell(ts, tI, r, is1904);
+            const mSheet = findSheetByRaceNumber(multiWorkbook, rNum);
+            if (!rawC && !rawD && !rawPr && !rawPad && !rawSt && !mSheet) continue;
+            if (rawD && /^\d+$/.test(normalizeDigits(rawD))) rawD = `${normalizeDigits(rawD)} متر`;
+            const entries = mSheet ? extractEntriesFromRaceSheet(multiWorkbook.Sheets[mSheet], cH, cO, cT, cJ, cG, sRow) : [];
+            parsedSheetsList.push({
+              sheetName: mSheet || '(لا توجد صفحة)', selected: true, raceNumber: rNum,
+              raceName: rawC || (ex ? ex.name : `الشوط (${rNum})`), distance: rawD || (ex ? ex.distance : ''),
+              prize: rawPr || (ex ? (ex.prize||'') : ''), paddockTime: rawPad || (ex ? (ex.paddockTime||'') : ''),
+              time: rawSt || (ex ? (ex.time||'') : ''), entries
+            });
+          }
+          banner.style.display = 'block';
+          banner.innerHTML = `✅ تم قراءة صفحة <strong>"${esc(tSheetName)}"</strong>: تم تحديد <strong>${parsedSheetsList.length}</strong> شوط من العمود (${esc(tB)}) وربطها بصفحات الخيول.`;
+        } else {
+          banner.style.display = 'block';
+          banner.innerHTML = `ℹ️ لم يُعثر على صفحة "${esc(document.getElementById('tSheetName').value)}"، تم قراءة الصفحات المرقمة مباشرة.`;
+          multiWorkbook.SheetNames.forEach(sn => {
+            const sh = multiWorkbook.Sheets[sn], m = normalizeDigits(sn).match(/\d+/);
+            if (!sh || !m) return;
+            const rNum = parseInt(m[0], 10), ex = evt.races.find(rc => Number(rc.number) === rNum);
+            const entries = extractEntriesFromRaceSheet(sh, cH, cO, cT, cJ, cG, sRow);
+            parsedSheetsList.push({
+              sheetName: sn, selected: entries.length > 0, raceNumber: rNum,
+              raceName: ex ? ex.name : `الشوط (${rNum})`, distance: ex ? ex.distance : '',
+              prize: ex ? (ex.prize||'') : '', paddockTime: ex ? (ex.paddockTime||'') : '', time: ex ? (ex.time||'') : '', entries
+            });
+          });
+          parsedSheetsList.sort((a,b) => (a.raceNumber||999) - (b.raceNumber||999));
+        }
+        if (!parsedSheetsList.length) showMultiError('⚠️ لم يُعثر على أشواط. راجع "بداية من صف" بالإعدادات.');
+        renderMultiSheetsTable();
+      } catch (err) { showMultiError('❌ خطأ: ' + (err.message || err)); }
+    }
+
+    function renderMultiSheetsTable() {
+      const box = document.getElementById('multiSheetsResultBox'), tbody = document.getElementById('multiSheetsTbody'), btn = document.getElementById('confirmMultiBtn');
+      if (!parsedSheetsList.length) { box.style.display = 'none'; btn.disabled = true; return; }
+      box.style.display = 'block';
+      tbody.innerHTML = parsedSheetsList.map((s, i) => `
+        <tr>
+          <td style="text-align:center;"><input type="checkbox" ${s.selected?'checked':''} onchange="parsedSheetsList[${i}].selected=this.checked; updateMultiBtnState();" style="width:auto;" /></td>
+          <td><input type="number" min="1" value="${s.raceNumber||''}" onchange="parsedSheetsList[${i}].raceNumber=Number(this.value);" style="padding:4px 6px; font-weight:700;" /></td>
+          <td><input type="text" value="${esc(s.raceName)}" onchange="parsedSheetsList[${i}].raceName=this.value;" style="padding:4px 8px;" /></td>
+          <td><input type="text" value="${esc(s.distance)}" onchange="parsedSheetsList[${i}].distance=this.value;" style="padding:4px 6px;" /></td>
+          <td><input type="text" value="${esc(s.prize)}" onchange="parsedSheetsList[${i}].prize=this.value;" style="padding:4px 6px;" /></td>
+          <td><input type="text" value="${esc(s.paddockTime)}" onchange="parsedSheetsList[${i}].paddockTime=parseFormattedTimeString(this.value)||this.value;" placeholder="15:00" style="padding:4px 6px; text-align:center;" /></td>
+          <td><input type="text" value="${esc(s.time)}" onchange="parsedSheetsList[${i}].time=parseFormattedTimeString(this.value)||this.value;" placeholder="15:30" style="padding:4px 6px; text-align:center;" /></td>
+          <td style="text-align:center;"><div style="font-size:0.74rem; color:var(--muted);">صفحة: <strong>${esc(s.sheetName)}</strong></div><span class="badge ${s.entries.length?'badge-primary':'badge-gray'}">${s.entries.length} جواد</span>${s.entries.length?`<button type="button" class="btn btn-outline btn-sm" style="margin-top:3px; padding:2px 6px; font-size:0.72rem;" onclick="showMultiSheetPreview(${i})">👁️ عرض</button>`:''}</td>
+        </tr>`).join('');
+      updateMultiBtnState();
+    }
+
+    function updateMultiBtnState() { document.getElementById('confirmMultiBtn').disabled = !parsedSheetsList.some(s => s.selected && s.raceNumber > 0); }
+
+    function showMultiSheetPreview(idx) {
+      const s = parsedSheetsList[idx]; if (!s) return;
+      document.getElementById('multiPreviewTitle').textContent = `الشوط (${s.raceNumber}): ${s.raceName} (${s.entries.length} جواد)`;
+      document.getElementById('multiPreviewDetailTable').innerHTML = `<thead><tr><th>البوابة</th><th>الجواد (D)</th><th>المالك (V)</th><th>المدرب (X)</th><th>الخيال (Z)</th></tr></thead><tbody>${s.entries.map(e => `<tr><td>${esc(e.gate)}</td><td><strong>${esc(e.horse)}</strong></td><td>${esc(e.owner)}</td><td>${esc(e.trainer)}</td><td>${esc(e.jockey||'-')}</td></tr>`).join('')}</tbody>`;
+      document.getElementById('multiPreviewDrawer').style.display = 'block';
+    }
+
+    function confirmMultiSheetImport() {
+      const evt = getActiveEvent(), rep = document.getElementById('multiReplaceExisting').checked;
+      let rc = 0, hc = 0, firstId = null;
+      parsedSheetsList.forEach(s => {
+        if (!s.selected || !s.raceNumber) return;
+        let tr = evt.races.find(r => Number(r.number) === Number(s.raceNumber));
+        const pT = parseFormattedTimeString(s.paddockTime) || s.paddockTime.trim();
+        const sT = parseFormattedTimeString(s.time) || s.time.trim();
+        if (!tr) {
+          tr = { id: uid('race'), number: Number(s.raceNumber), name: s.raceName.trim() || `الشوط (${s.raceNumber})`, distance: s.distance.trim(), prize: s.prize.trim(), paddockTime: pT, time: sT, status: 'scheduled', entries: [] };
+          evt.races.push(tr);
+        } else {
+          if (s.raceName.trim()) tr.name = s.raceName.trim();
+          if (s.distance.trim()) tr.distance = s.distance.trim();
+          if (s.prize.trim()) tr.prize = s.prize.trim();
+          if (pT) tr.paddockTime = pT;
+          if (sT) tr.time = sT;
+          if (rep) tr.entries = [];
+        }
+        const sg = tr.entries.length;
+        s.entries.forEach((e, i) => {
+          tr.entries.push({ id: uid('ent'), gate: rep ? e.gate : (sg + i + 1), horse: e.horse, owner: e.owner, trainer: e.trainer, jockey: e.jockey, color: '#0f4c3a', weight: '', paddockStatus: 'pending', arrivalTime: '', paddockTimes: {}, notes: '', rank: '' });
+          hc++;
+        });
+        rc++; if (!firstId) firstId = tr.id;
+      });
+      if (firstId) state.activeRaceId = firstId;
+      saveState(); closeModal('excelModal'); render();
+      alert(`تم بنجاح استيراد ${rc} شوط مع ${hc} جواد!`);
+    }
+
+    function handleGeneralFile(e) {
+      const f = e.target.files[0]; if (!f) return; document.getElementById('excelPasteArea').value = '';
+      const r = new FileReader(); r.onload = ev => { generalRawMatrix = parseDelimitedText(ev.target.result); reprocessGeneralRows(); }; r.readAsText(f, 'UTF-8');
+    }
+    function handleExcelPaste(t) { generalRawMatrix = t.trim() ? parseDelimitedText(t) : []; reprocessGeneralRows(); }
+    function parseDelimitedText(text) {
+      const clean = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const fl = clean.split('\n').find(l => l.trim() !== '') || '';
+      let del = '\t'; if (!fl.includes('\t')) del = (fl.match(/;/g)||[]).length > (fl.match(/,/g)||[]).length ? ';' : ',';
+      const rows = []; let row = [], val = '', inQ = false;
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i], nx = clean[i+1];
+        if (ch === '"') { if (inQ && nx === '"') { val += '"'; i++; } else inQ = !inQ; }
+        else if (ch === del && !inQ) { row.push(val.trim()); val = ''; }
+        else if (ch === '\n' && !inQ) { row.push(val.trim()); if (row.some(c => c !== '')) rows.push(row); row = []; val = ''; }
+        else val += ch;
+      }
+      if (val !== '' || row.length > 0) { row.push(val.trim()); if (row.some(c => c !== '')) rows.push(row); }
+      return rows;
+    }
+    function guessFieldForColumn(hdr) {
+      const h = normalizeArabic(hdr);
+      if (h.includes('شوط')) return h.includes('رقم') ? 'raceNumber' : 'raceName';
+      if (h.includes('مساف')) return 'distance';
+      if (h.includes('استعراض')) return 'paddockTime';
+      if (h.includes('انطلاق') || h.includes('وقت')) return 'raceTime';
+      if (h.includes('جائز')) return 'prize';
+      if (h.includes('بواب') || h.includes('سرج') || h === 'رقم') return 'gate';
+      if (h.includes('جواد') || h.includes('حصان') || h.includes('خيل')) return 'horse';
+      if (h.includes('مالك') || h.includes('اسطبل')) return 'owner';
+      if (h.includes('مدرب')) return 'trainer';
+      if (h.includes('خيال') || h.includes('فارس')) return 'jockey';
+      if (h.includes('وزن')) return 'weight';
+      if (h.includes('ملاحظ')) return 'notes';
+      return '';
+    }
+    function reprocessGeneralRows() {
+      const ms = document.getElementById('excelMappingSection'), os = document.getElementById('excelOptionsSection'), bt = document.getElementById('confirmGeneralBtn');
+      if (!generalRawMatrix.length) { ms.style.display='none'; os.style.display='none'; bt.disabled=true; return; }
+      const hh = document.getElementById('excelHasHeader').checked, cc = Math.max(...generalRawMatrix.map(r => r.length));
+      const hdrs = hh ? Array.from({length:cc}, (_,i) => generalRawMatrix[0][i] || `عمود ${i+1}`) : Array.from({length:cc}, (_,i) => `عمود ${i+1}`);
+      const dr = hh ? generalRawMatrix.slice(1) : generalRawMatrix;
+      if (!dr.length) { ms.style.display='none'; os.style.display='none'; bt.disabled=true; return; }
+      const used = new Set();
+      generalColumnMap = hdrs.map(h => { const g = hh ? guessFieldForColumn(h) : ''; if (g && !used.has(g)) { used.add(g); return g; } return ''; });
+      document.getElementById('mappingTableBody').innerHTML = hdrs.map((h,i) => `<tr><td><strong>${esc(h)}</strong></td><td><span class="sample-chip">${esc(dr[0][i]||'-')}</span></td><td><select onchange="generalColumnMap[${i}]=this.value; renderGeneralPreview();">${PROGRAM_FIELDS.map(f=>`<option value="${f.key}" ${generalColumnMap[i]===f.key?'selected':''}>${f.label}</option>`).join('')}</select></td></tr>`).join('');
+      document.getElementById('excelRowCountLabel').textContent = `${dr.length} صف`;
+      ms.style.display = 'block'; os.style.display = 'block'; renderGeneralPreview();
+    }
+    function getGeneralMappedObjects() {
+      const hh = document.getElementById('excelHasHeader').checked, dr = hh ? generalRawMatrix.slice(1) : generalRawMatrix;
+      return dr.map(r => { const o = {}; generalColumnMap.forEach((k,i) => { if (k) o[k] = r[i] !== undefined ? String(r[i]).trim() : ''; }); return o; }).filter(o => Object.values(o).some(v => v !== ''));
+    }
+    function renderGeneralPreview() {
+      const m = getGeneralMappedObjects(), af = PROGRAM_FIELDS.filter(f => f.key && generalColumnMap.includes(f.key)), tbl = document.getElementById('excelPreviewTable'), hasH = generalColumnMap.includes('horse');
+      document.getElementById('confirmGeneralBtn').disabled = !hasH || !m.length;
+      if (!hasH) { tbl.innerHTML = `<tr><td style="padding:12px; color:var(--danger); font-weight:700;">⚠️ اختر عمود "اسم الجواد ★"</td></tr>`; return; }
+      tbl.innerHTML = `<thead><tr>${af.map(f=>`<th>${esc(f.label.replace(' ★',''))}</th>`).join('')}</tr></thead><tbody>${m.slice(0,5).map(r=>`<tr>${af.map(f=>`<td>${esc(r[f.key]||'-')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+    }
+    function confirmGeneralImport() {
+      const mapped = getGeneralMappedObjects(); if (!mapped.length) return;
+      const evt = getActiveEvent(), mode = document.getElementById('excelImportMode').value, rep = document.getElementById('excelReplaceEntries').checked;
+      let cnt = 0;
+      if (mode === 'current_race') {
+        let rc = getActiveRace();
+        if (!rc) { rc = { id: uid('race'), number: 1, name: 'الشوط الأول', distance: '', paddockTime: '', time: '', prize: '', status: 'scheduled', entries: [] }; evt.races.push(rc); state.activeRaceId = rc.id; }
+        if (rep) rc.entries = [];
+        mapped.forEach(r => { if (!r.horse) return; const g = parseInt(normalizeDigits(r.gate), 10); rc.entries.push({ id: uid('ent'), gate: !isNaN(g)?g:(rc.entries.length+1), horse: r.horse, owner: r.owner||'-', trainer: r.trainer||'-', jockey: r.jockey||'', color: '#0f4c3a', weight: normalizeDigits(r.weight||''), paddockStatus: 'pending', arrivalTime: '', paddockTimes: {}, notes: r.notes||'', rank: '' }); cnt++; });
+      } else {
+        const cl = new Set();
+        mapped.forEach(r => {
+          if (!r.horse) return;
+          const m = normalizeDigits(r.raceNumber||'').match(/\d+/), rn = m ? parseInt(m[0],10) : null;
+          let rc = rn !== null ? evt.races.find(x => Number(x.number) === rn) : getActiveRace();
+          if (!rc) { const n = rn !== null ? rn : (evt.races.length+1); rc = { id: uid('race'), number: n, name: r.raceName||`الشوط (${n})`, distance: r.distance||'', paddockTime: parseFormattedTimeString(r.paddockTime)||r.paddockTime||'', time: parseFormattedTimeString(r.raceTime)||r.raceTime||'', prize: r.prize||'', status: 'scheduled', entries: [] }; evt.races.push(rc); state.activeRaceId = rc.id; }
+          if (rep && !cl.has(rc.id)) { rc.entries = []; cl.add(rc.id); }
+          const g = parseInt(normalizeDigits(r.gate), 10);
+          rc.entries.push({ id: uid('ent'), gate: !isNaN(g)?g:(rc.entries.length+1), horse: r.horse, owner: r.owner||'-', trainer: r.trainer||'-', jockey: r.jockey||'', color: '#0f4c3a', weight: normalizeDigits(r.weight||''), paddockStatus: 'pending', arrivalTime: '', paddockTimes: {}, notes: r.notes||'', rank: '' }); cnt++;
+        });
+      }
+      saveState(); closeModal('excelModal'); render(); alert(`تم استيراد ${cnt} جواد بنجاح!`);
+    }
+
+    function selectEvent(id) { state.activeEventId = id; const evt = getActiveEvent(); state.activeRaceId = evt.races[0] ? evt.races[0].id : null; paddockFilter = 'all'; saveState(); render(); }
+    function selectRace(id) { state.activeRaceId = id; paddockFilter = 'all'; saveState(); render(); }
+    function setFilter(f) { paddockFilter = f; render(); }
+
+    function openEventModal(ed = false) {
+      const evt = getActiveEvent();
+      document.getElementById('eventModalTitle').textContent = ed ? 'تعديل الحفل' : 'حفل أسبوعي جديد';
+      document.getElementById('evtId').value = ed ? evt.id : '';
+      document.getElementById('evtTitle').value = ed ? evt.title : `الحفل الأسبوعي رقم (${state.events.length+1})`;
+      document.getElementById('evtDate').value = ed ? evt.date : getLocalTodayStr();
+      document.getElementById('evtTrack').value = ed ? (evt.track||'') : (evt.track||'');
+      document.getElementById('deleteEvtBtn').style.display = (ed && state.events.length > 1) ? 'inline-flex' : 'none';
+      document.getElementById('eventModal').classList.add('open');
+    }
+    function saveEvent(e) {
+      e.preventDefault();
+      const id = document.getElementById('evtId').value, title = document.getElementById('evtTitle').value.trim(), date = document.getElementById('evtDate').value, track = document.getElementById('evtTrack').value.trim();
+      if (id) Object.assign(state.events.find(x => x.id === id), { title, date, track });
+      else { const nid = uid('evt'); state.events.unshift({ id: nid, title, date, track, races: [] }); state.activeEventId = nid; state.activeRaceId = null; }
+      saveState(); closeModal('eventModal'); render();
+    }
+    function deleteCurrentEvent() {
+      if (state.events.length <= 1 || !confirm('حذف هذا الحفل بالكامل؟')) return;
+      state.events = state.events.filter(e => e.id !== state.activeEventId);
+      state.activeEventId = state.events[0].id; state.activeRaceId = state.events[0].races[0]?.id || null;
+      saveState(); closeModal('eventModal'); render();
+    }
+    function cloneCurrentEvent() {
+      const evt = getActiveEvent(), parts = (evt.date || getLocalTodayStr()).split('-').map(Number);
+      const nw = new Date(parts[0], parts[1]-1, parts[2] + 7);
+      const nwStr = `${nw.getFullYear()}-${String(nw.getMonth()+1).padStart(2,'0')}-${String(nw.getDate()).padStart(2,'0')}`;
+      const ne = { id: uid('evt'), title: `نسخة من: ${evt.title}`, date: nwStr, track: evt.track, races: evt.races.map(r => ({ ...r, id: uid('race'), status: 'scheduled', entries: r.entries.map(x => ({ ...x, id: uid('ent'), paddockStatus: 'pending', arrivalTime: '', paddockTimes: {}, rank: '' })) })) };
+      state.events.unshift(ne); state.activeEventId = ne.id; state.activeRaceId = ne.races[0]?.id || null;
+      saveState(); render(); alert('تم النسخ للأسبوع القادم!');
+    }
+    function openRaceModal(ed = false) {
+      const evt = getActiveEvent(), r = getActiveRace();
+      document.getElementById('raceModalTitle').textContent = ed ? 'تعديل الشوط والأوقات' : 'إضافة شوط جديد';
+      document.getElementById('rcId').value = ed && r ? r.id : '';
+      document.getElementById('rcNumber').value = ed && r ? r.number : (evt.races.length+1);
+      document.getElementById('rcName').value = ed && r ? r.name : '';
+      document.getElementById('rcDistance').value = ed && r ? (r.distance||'') : '1600 متر';
+      document.getElementById('rcPaddockTime').value = ed && r ? (parseFormattedTimeString(r.paddockTime)||r.paddockTime||'') : '15:40';
+      document.getElementById('rcTime').value = ed && r ? (parseFormattedTimeString(r.time)||r.time||'') : '16:00';
+      document.getElementById('rcPrize').value = ed && r ? (r.prize||'') : '';
+      document.getElementById('rcStatus').value = ed && r ? r.status : 'scheduled';
+      document.getElementById('deleteRaceBtn').style.display = ed ? 'inline-flex' : 'none';
+      document.getElementById('raceModal').classList.add('open');
+    }
+    function saveRace(e) {
+      e.preventDefault();
+      const evt = getActiveEvent(), id = document.getElementById('rcId').value;
+      const d = { number: Number(document.getElementById('rcNumber').value), name: document.getElementById('rcName').value.trim(), distance: document.getElementById('rcDistance').value.trim(), paddockTime: document.getElementById('rcPaddockTime').value, time: document.getElementById('rcTime').value, prize: document.getElementById('rcPrize').value.trim(), status: document.getElementById('rcStatus').value };
+      if (id) Object.assign(evt.races.find(r => r.id === id), d);
+      else { const nid = uid('race'); evt.races.push({ id: nid, ...d, entries: [] }); state.activeRaceId = nid; }
+      saveState(); closeModal('raceModal'); render();
+    }
+    function deleteCurrentRace() {
+      if (!confirm('حذف هذا الشوط؟')) return;
+      const evt = getActiveEvent(); evt.races = evt.races.filter(r => r.id !== state.activeRaceId);
+      state.activeRaceId = evt.races[0]?.id || null; saveState(); closeModal('raceModal'); render();
+    }
+    function openEntryModal(eid = null) {
+      const r = getActiveRace(), x = eid ? r.entries.find(e => e.id === eid) : null;
+      document.getElementById('entryModalTitle').textContent = x ? 'تعديل الجواد' : 'إضافة جواد';
+      document.getElementById('entId').value = x ? x.id : '';
+      document.getElementById('entGate').value = x ? x.gate : (r.entries.length+1);
+      document.getElementById('entColor').value = x ? (x.color||'#0f4c3a') : '#0f4c3a';
+      document.getElementById('entHorse').value = x ? x.horse : '';
+      document.getElementById('entOwner').value = x ? x.owner : '';
+      document.getElementById('entTrainer').value = x ? x.trainer : '';
+      document.getElementById('entJockey').value = x ? (x.jockey==='-'?'':x.jockey) : '';
+      document.getElementById('entWeight').value = x ? (x.weight||'') : '';
+      document.getElementById('entRank').value = x ? (x.rank||'') : '';
+      document.getElementById('entNotes').value = x ? (x.notes||'') : '';
+      document.getElementById('entryModal').classList.add('open');
+    }
+    function saveEntry(e) {
+      e.preventDefault();
+      const r = getActiveRace(), id = document.getElementById('entId').value;
+      const d = { gate: Number(document.getElementById('entGate').value), color: document.getElementById('entColor').value, horse: document.getElementById('entHorse').value.trim(), owner: document.getElementById('entOwner').value.trim(), trainer: document.getElementById('entTrainer').value.trim(), jockey: document.getElementById('entJockey').value.trim(), weight: document.getElementById('entWeight').value.trim(), rank: document.getElementById('entRank').value.trim(), notes: document.getElementById('entNotes').value.trim() };
+      if (id) Object.assign(r.entries.find(x => x.id === id), d);
+      else r.entries.push({ id: uid('ent'), ...d, paddockStatus: 'pending', arrivalTime: '', paddockTimes: {} });
+      saveState(); closeModal('entryModal'); render();
+    }
+    function deleteEntry(id) { if (!confirm('حذف هذا الجواد؟')) return; const r = getActiveRace(); r.entries = r.entries.filter(e => e.id !== id); saveState(); render(); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function updateDatalists() {
+      const h = new Set(), o = new Set(), t = new Set(), j = new Set();
+      state.events.forEach(ev => ev.races.forEach(r => r.entries.forEach(e => {
+        if (e.horse) h.add(e.horse.trim()); if (e.owner && e.owner !== '-') o.add(e.owner.trim());
+        if (e.trainer && e.trainer !== '-') t.add(e.trainer.trim()); if (e.jockey && e.jockey !== '-') j.add(e.jockey.trim());
+      })));
+      const fill = (id, s) => { document.getElementById(id).innerHTML = [...s].map(v => `<option value="${esc(v)}">`).join(''); };
+      fill('listHorses', h); fill('listOwners', o); fill('listTrainers', t); fill('listJockeys', j);
+    }
+    function toggleDisplayMode() { document.body.classList.toggle('display-mode'); }
+    function exportJSON() {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}));
+      a.download = `race-backup-${getLocalTodayStr()}.json`; a.click();
+    }
+    function importJSON(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => { try { const p = JSON.parse(ev.target.result); if (p && Array.isArray(p.events)) { state = p; saveState(); render(); alert('تم الاستيراد بنجاح!'); } } catch { alert('ملف غير صالح.'); } };
+      r.readAsText(f); e.target.value = '';
+    }
+    function exportCSV() {
+      const evt = getActiveEvent(), rows = [['الحفل','التاريخ','رقم الشوط','اسم الشوط','المسافة','الجائزة','الاستعراض','الانطلاق','البوابة','الجواد','المالك','المدرب','الخيال','الوزن','الحالة الحالية','وقت الحضور','وقت ركوب الخيال','وقت للبوابات','وقت الانسحاب','المركز','ملاحظات']];
+      evt.races.forEach(r => r.entries.forEach(e => {
+        const tm = getEntryTimes(e);
+        rows.push([evt.title, evt.date, r.number, r.name, r.distance, r.prize, r.paddockTime, r.time, e.gate, e.horse, e.owner, e.trainer, e.jockey, e.weight, e.paddockStatus, tm.arrived||'', tm.mounted||'', tm.gates||'', tm.scratched||'', e.rank, e.notes]);
+      }));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + rows.map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n')], {type:'text/csv;charset=utf-8;'}));
+      a.download = `races-${evt.date}.csv`; a.click();
+    }
+    render();
+  </script>
+</body>
+</html>
